@@ -16,6 +16,7 @@ Configuration:
 
 import argparse
 import math
+import re
 import os
 import shutil
 import subprocess
@@ -84,19 +85,44 @@ def find_lp998_devices():
     return touch_dev, cc_devices
 
 
-def is_connected():
-    """Check if LP998 is connected via BlueZ D-Bus."""
+def device_paths():
+    """Find the BlueZ object path for LP998 across all adapters (hci0, hci1, ...).
+
+    The adapter index can change across reboots / replugs, so hardcoding hci0
+    breaks. Introspect /org/bluez to enumerate adapters, then probe each.
+    """
     result = subprocess.run(
         [
             "dbus-send", "--system", "--dest=org.bluez", "--type=method_call",
-            "--print-reply", f"/org/bluez/hci0/dev_{MAC.replace(':', '_')}",
-            "org.freedesktop.DBus.Properties.Get",
-            "string:org.bluez.Device1", "string:Connected",
+            "--print-reply", "/org/bluez",
+            "org.freedesktop.DBus.Introspectable.Introspect",
         ],
         capture_output=True,
         text=True,
     )
-    return "boolean true" in result.stdout
+    adapters = re.findall(r'<node name="(hci\d+)"', result.stdout)
+    if not adapters:
+        adapters = ["hci0"]  # fallback
+    dev = f"dev_{MAC.replace(':', '_')}"
+    return [f"/org/bluez/{adapter}/{dev}" for adapter in adapters]
+
+
+def is_connected():
+    """Check if LP998 is connected via BlueZ D-Bus."""
+    for path in device_paths():
+        result = subprocess.run(
+            [
+                "dbus-send", "--system", "--dest=org.bluez", "--type=method_call",
+                "--print-reply", path,
+                "org.freedesktop.DBus.Properties.Get",
+                "string:org.bluez.Device1", "string:Connected",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if "boolean true" in result.stdout:
+            return True
+    return False
 
 
 def is_wayland():
