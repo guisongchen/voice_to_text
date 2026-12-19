@@ -1,7 +1,7 @@
-"""Tests for toggle module process matching and kill logic."""
+"""Tests for toggle process matching and daemon lifecycle."""
 from unittest.mock import patch, MagicMock
 
-from voice_to_text.toggle import find_processes
+from voice_to_text.toggle import find_processes, main, start_recording
 
 
 class TestFindProcesses:
@@ -65,3 +65,56 @@ class TestFindProcesses:
         with patch("voice_to_text.toggle.subprocess.run", side_effect=FileNotFoundError):
             pids = find_processes()
         assert pids == []
+
+
+class TestSystemdColdStart:
+    def test_starts_service_then_toggles(self, tmp_path):
+        socket_path = tmp_path / "voice_to_text.sock"
+        result = MagicMock(returncode=0, stdout="", stderr="")
+
+        def start_service(*args, **kwargs):
+            # The real daemon creates its socket after systemctl starts it.
+            socket_path.touch()
+            return result
+
+        with (
+            patch("voice_to_text.toggle.STARTING_MARKER", tmp_path / "starting"),
+            patch("voice_to_text.toggle.SOCKET_FILE", socket_path),
+            patch("voice_to_text.toggle.cleanup_stale"),
+            patch("voice_to_text.toggle.subprocess.run", side_effect=start_service) as run,
+            patch("voice_to_text.toggle.send_toggle", return_value="STARTED") as send,
+        ):
+            assert start_recording() is True
+
+        run.assert_called_once_with(
+            ["systemctl", "--user", "start", "voice-to-text.service"],
+            capture_output=True,
+            text=True,
+            timeout=10.0,
+        )
+        send.assert_called_once_with()
+
+    def test_service_start_failure_does_not_fall_back_to_popen(self, tmp_path):
+        result = MagicMock(returncode=1, stdout="", stderr="start failed")
+        with (
+            patch("voice_to_text.toggle.STARTING_MARKER", tmp_path / "starting"),
+            patch("voice_to_text.toggle.SOCKET_FILE", tmp_path / "socket"),
+            patch("voice_to_text.toggle.cleanup_stale"),
+            patch("voice_to_text.toggle.subprocess.run", return_value=result),
+            patch("voice_to_text.toggle.subprocess.Popen") as popen,
+            patch("voice_to_text.toggle.send_toggle") as send,
+        ):
+            assert start_recording() is False
+
+        popen.assert_not_called()
+        send.assert_not_called()
+
+    def test_warm_daemon_does_not_start_service(self):
+        with (
+            patch("voice_to_text.toggle.find_processes", return_value=["12345"]),
+            patch("voice_to_text.toggle.send_toggle", return_value="STARTED"),
+            patch("voice_to_text.toggle.start_recording") as cold_start,
+        ):
+            assert main() == 0
+
+        cold_start.assert_not_called()

@@ -18,7 +18,7 @@ voice_to_text/
 │   ├── cloud_asr.py        # CloudASRClient — direct DashScope mode (VTT_ASR_MODE=cloud)
 │   ├── recorder.py         # pyaudio-based audio recorder (no ML imports)
 │   ├── inserter.py         # Text insertion: ydotool (Wayland) / xclip+xdotool (X11)
-│   ├── toggle.py           # Socket client that spawns the daemon on demand
+│   ├── toggle.py           # Socket client; cold-starts the systemd service on demand
 │   └── config.py           # Constants
 ├── scripts/
 │   ├── voice-to-text-t     # Keyboard shortcut target
@@ -74,6 +74,8 @@ Or use the convenience script:
 ```
 
 The daemon auto-starts ASRCore via `ASRCoreClient(auto_start=True)` if `/tmp/asr_core.sock` is missing.
+All toggle entry points cold-start `voice-to-text.service` through systemd and then send `TOGGLE`;
+they must not spawn Python directly, which would bypass service environment overrides such as cloud ASR mode.
 
 ## Web dashboard
 

@@ -55,6 +55,12 @@ Or use the convenience script:
 ./restart-services.sh
 ```
 
+Desktop shortcuts and the LP998 button share the same toggle entry point. If no
+daemon is running, it starts `voice-to-text.service` through systemd, waits for
+its socket, and then sends `TOGGLE`. This keeps all launches on the configured
+ASR backend; do not replace it with a direct `python -m voice_to_text` spawn,
+which bypasses systemd environment overrides.
+
 ### Web dashboard
 
 ASRCore hosts the management UI at http://localhost:8125:

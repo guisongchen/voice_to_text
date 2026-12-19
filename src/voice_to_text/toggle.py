@@ -6,7 +6,11 @@ import sys
 import time
 from pathlib import Path
 
-from .config import SOCKET_FILE, VENV_PYTHON, LOG_FILE
+from .config import SOCKET_FILE, STARTUP_TIMEOUT
+
+
+SERVICE_NAME = "voice-to-text.service"
+STARTING_MARKER = Path("/tmp/voice_to_text.starting")
 
 
 def find_processes():
@@ -119,45 +123,61 @@ def cleanup_stale():
 
 
 def start_recording():
+    """Start the systemd-managed daemon, then toggle it into recording.
+
+    Starting Python directly here would bypass the service's Environment
+    overrides (notably VTT_ASR_MODE=cloud) and silently select local ASR.
+    """
     print("Starting recording...")
 
     # Sentinel to prevent double-spawn on rapid double-press
-    starting_marker = Path("/tmp/voice_to_text.starting")
+    starting_marker = STARTING_MARKER
     if starting_marker.exists():
         if time.time() - starting_marker.stat().st_mtime < 3.0:
             print("  (already starting, skipping)")
             return True
 
     cleanup_stale()
-
-    python = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
-    cmd = [python, "-m", "voice_to_text", "--start-recording"]
-
-    env = os.environ.copy()
-    env['HF_HUB_OFFLINE'] = '1'
-    env['TRANSFORMERS_OFFLINE'] = '1'
-    env['HF_DATASETS_OFFLINE'] = '1'
-
     starting_marker.touch()
 
     try:
-        # Open log with owner-only permissions (may contain transcription previews).
-        log_fd = os.open(str(LOG_FILE), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(log_fd, 'w') as log:
-            subprocess.Popen(
-                cmd,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                env=env,
-                start_new_session=True
-            )
-    except Exception as e:
+        result = subprocess.run(
+            ["systemctl", "--user", "start", SERVICE_NAME],
+            capture_output=True,
+            text=True,
+            timeout=STARTUP_TIMEOUT + 5,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
         starting_marker.unlink(missing_ok=True)
-        print(f"  ✗ Error starting daemon: {e}", file=sys.stderr)
+        print(f"  ✗ Error starting {SERVICE_NAME}: {e}", file=sys.stderr)
         return False
 
-    print("✓ Recording started")
-    return True
+    if result.returncode != 0:
+        starting_marker.unlink(missing_ok=True)
+        detail = result.stderr.strip() or result.stdout.strip() or "unknown error"
+        print(f"  ✗ Error starting {SERVICE_NAME}: {detail}", file=sys.stderr)
+        return False
+
+    # systemctl returns when the process is started, not when its socket is
+    # ready.  The service starts idle, so an explicit toggle is required.
+    deadline = time.monotonic() + STARTUP_TIMEOUT
+    while time.monotonic() < deadline:
+        response = send_toggle()
+        if response == 'STARTED':
+            print("✓ Recording started")
+            return True
+        if response is not None:
+            starting_marker.unlink(missing_ok=True)
+            print(f"  ✗ Daemon error: {response}", file=sys.stderr)
+            return False
+        time.sleep(0.05)
+
+    starting_marker.unlink(missing_ok=True)
+    print(
+        f"  ✗ Timed out waiting for {SERVICE_NAME} socket after {STARTUP_TIMEOUT:.0f}s",
+        file=sys.stderr,
+    )
+    return False
 
 
 def main():

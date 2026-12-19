@@ -57,9 +57,6 @@ SAVE_RECORDINGS = True  # Set False to disable archiving to ~/voice_recordings/
 
 # Toggle
 SOCKET_FILE = Path(SOCKET_PATH)
-SCRIPT_DIR = Path(__file__).parent.parent.parent.resolve()
-VENV_PYTHON = SCRIPT_DIR / ".venv" / "bin" / "python3"
-LOG_FILE = Path("/tmp/voice_to_text.log")
 STOP_TIMEOUT = 30.0
 STARTUP_TIMEOUT = 5.0
 
