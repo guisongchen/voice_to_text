@@ -19,7 +19,7 @@ System-wide voice input for Linux. Press a shortcut, speak, press again — tran
 - Ubuntu/Linux with X11
 - xdotool (`sudo apt install xdotool`)
 - PortAudio (`sudo apt install portaudio19-dev`)
-- ALSA utils (`sudo apt install alsa-utils`) — beeps are played with `aplay`
+- ALSA utils (`sudo apt install alsa-utils`) — optional; required only when beeps are enabled
 - PulseAudio / PipeWire / ALSA audio control (`pactl`, `wpctl`, or `amixer`; usually pre-installed)
 - [ASRCore](../asr_core) installed as a local dependency
 
@@ -79,8 +79,8 @@ The daemon supports two transcription backends, switched by `VTT_ASR_MODE`:
 | Local (default) | `asrcore` | This daemon → ASRCore (Unix socket) → local Qwen3-ASR on GPU | NVIDIA GPU, model files, `asr-core` service |
 | Cloud | `cloud` | This daemon → DashScope `qwen3-asr-flash` (billed per token) | `DASHSCOPE_API_KEY`, network. No GPU, no model files, no `asr-core` service |
 
-Recording, beeps, OSD, and text insertion are identical in both modes; only
-the transcription backend differs. Recordings are always archived locally
+Recording, optional beeps, OSD, and text insertion are identical in both modes;
+only the transcription backend differs. Recordings are always archived locally
 to `~/voice_recordings/`.
 
 **Privacy note:** in cloud mode, audio leaves the machine. Use local mode
@@ -143,9 +143,13 @@ dconf write /org/gnome/settings-daemon/plugins/media-keys/custom-keybindings "['
 ```
 
 **Usage:**
-- Press `Alt+Shift+R` to start recording (hear double beep)
+- Press `Alt+Shift+R` to start recording
 - Speak
-- Press `Alt+Shift+R` again to stop, transcribe, and insert text (hear single beep)
+- Press `Alt+Shift+R` again to stop, transcribe, and insert text
+
+Start/stop beeps are disabled by default (`PLAY_BEEPS = False` in
+`src/voice_to_text/config.py`). Set it to `True` to re-enable audio cues;
+the visual OSD remains available either way.
 
 ### Speaker mute behavior
 
@@ -155,7 +159,7 @@ This behavior is controlled by `MUTE_SPEAKERS_DURING_RECORDING` in `src/voice_to
 
 ### Visual OSD (GNOME Shell extension)
 
-In addition to the audio beeps, the daemon emits a session D-Bus signal
+Independently of the optional audio beeps, the daemon emits a session D-Bus signal
 (`dev.voice_to_text.Recorder.StateChanged`, payload `started`/`stopped`) on every
 recording toggle. The bundled GNOME Shell extension `voice-to-text-osd@ccc`
 (source in `gnome-extension/`) listens for it and shows a large centered OSD
@@ -256,7 +260,9 @@ journalctl --user -fu asr-core
 ```
 
 ### No beep sound (recording works, but no audio cue)
-Beeps are played via `aplay`, which targets PipeWire's **default sink**. If the
+First check that `PLAY_BEEPS = True` in `src/voice_to_text/config.py`; beeps are
+disabled by default. When enabled, they are played via `aplay`, which targets
+PipeWire's **default sink**. If the
 default sink points at the wrong output (e.g. after an OS upgrade flipped a USB
 dongle from analog to its digital `iec958` profile), playback "succeeds" silently.
 

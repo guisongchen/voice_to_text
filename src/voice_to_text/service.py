@@ -18,6 +18,7 @@ from .config import (
     IDLE_TIMEOUT_SECONDS,
     MIN_RECORDING_DURATION,
     MIN_TRANSITION_INTERVAL,
+    PLAY_BEEPS,
     SAVE_RECORDINGS,
     SHUTDOWN_TRANSCRIBE_GRACE,
     SOCKET_PATH,
@@ -58,7 +59,9 @@ def _to_simplified_chinese(text):
 
 
 def _play_beep(wav_path):
-    """Play a WAV file through aplay and wait for it to finish."""
+    """Play a WAV file through aplay when audio cues are enabled."""
+    if not PLAY_BEEPS:
+        return
     try:
         subprocess.run(
             ["aplay", "-q", str(wav_path)],

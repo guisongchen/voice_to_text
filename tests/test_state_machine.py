@@ -88,6 +88,26 @@ class TestStateTransitions:
         assert result == "BUSY"
 
 
+class TestBeeps:
+    def test_disabled_beeps_do_not_invoke_aplay(self):
+        from voice_to_text.service import _play_beep
+
+        with patch("voice_to_text.service.PLAY_BEEPS", False), \
+             patch("voice_to_text.service.subprocess.run") as mock_run:
+            _play_beep("beep.wav")
+
+        mock_run.assert_not_called()
+
+    def test_enabled_beeps_invoke_aplay(self):
+        from voice_to_text.service import _play_beep
+
+        with patch("voice_to_text.service.PLAY_BEEPS", True), \
+             patch("voice_to_text.service.subprocess.run") as mock_run:
+            _play_beep("beep.wav")
+
+        mock_run.assert_called_once()
+
+
 class TestShouldExit:
     def test_property_thread_safe(self):
         svc = _make_service()

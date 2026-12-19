@@ -77,7 +77,7 @@
          Press Alt+Shift+R (or LP998 button)
                       ↓
             ┌─────────────────┐
-            │ Start Recording │  ← double beep, speakers muted
+            │ Start Recording │  ← OSD shown, speakers muted
             └────────┬────────┘
                      ↓
               User speaks
@@ -85,7 +85,7 @@
         Press Alt+Shift+R (or LP998 button)
                      ↓
             ┌─────────────────┐
-            │ Stop Recording  │  ← single beep, speakers restored
+            │ Stop Recording  │  ← OSD shown, speakers restored
             └────────┬────────┘
                      ↓
         ASRCore transcription (Qwen3-ASR)

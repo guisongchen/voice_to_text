@@ -15,7 +15,8 @@ CHUNK_SIZE = 1024
 # Socket IPC
 SOCKET_PATH = '/tmp/voice_to_text.sock'
 
-# Beep sounds
+# Beep sounds (visual OSD notifications remain enabled independently)
+PLAY_BEEPS = False
 START_BEEP_FREQ = 784
 FINISH_BEEP_FREQ = 523
 START_BEEP_DURATION = 0.24
