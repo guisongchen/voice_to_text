@@ -31,7 +31,10 @@ def test_service_uses_cloud_client_in_cloud_mode():
 def test_service_uses_asrcore_client_by_default():
     import voice_to_text.service as svc
 
-    with patch.object(svc, "AudioRecorder"), \
+    # The developer shell may explicitly select cloud mode. Pin the mode just
+    # like the cloud-mode test above so this verifies routing, not local env.
+    with patch.object(svc, "ASR_MODE", "asrcore"), \
+         patch.object(svc, "AudioRecorder"), \
          patch.object(svc, "AudioOutputController"), \
          patch.object(svc, "ASRCoreClient") as mock_local, \
          patch.object(svc, "CloudASRClient") as mock_cloud:
