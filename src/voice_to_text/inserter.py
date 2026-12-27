@@ -9,6 +9,7 @@ from .config import (
     YDOTOOL_TIMEOUT,
     YDOTOOL_TYPE_DELAY_MS,
     TERMINAL_WM_CLASSES,
+    WAYLAND_PASTE_KEYS,
 )
 from .x11_env import get_x11_env
 
@@ -18,14 +19,15 @@ class TextInserter:
 
     Wayland sessions: xclip/xsel write the XWayland clipboard (mutter
     bridges X11 selections to Wayland automatically, so native Wayland
-    apps paste it), then ``ydotool key`` sends Shift+Insert — the
-    near-universal paste shortcut honoured by VTE terminals, GTK/Qt,
-    browsers and Electron alike.  Both CLIPBOARD and PRIMARY selections
-    are written, because VTE terminals paste PRIMARY on Shift+Insert.
-    wl-clipboard is deliberately NOT used: it pops up a 1x1
-    focus-grabbing window per call (flickering NVIDIA eglstreams
-    desktops) and hangs when that window is never focused.  ydotool's
-    own ``type`` is the fallback — upstream it is ASCII-only
+    apps paste it), then ``ydotool key`` sends Ctrl+Shift+V.  This is
+    the standard terminal paste shortcut (GNOME Terminal 3.52 / VTE
+    0.76 does NOT honor Shift+Insert, which made insertion into a
+    remote GNOME Terminal over Remmina/RDP a no-op) and also performs
+    paste-plain-text in browsers/Electron.  Both CLIPBOARD and PRIMARY
+    selections are written.  wl-clipboard is deliberately NOT used: it
+    pops up a 1x1 focus-grabbing window per call (flickering NVIDIA
+    eglstreams desktops) and hangs when that window is never focused.
+    ydotool's own ``type`` is the fallback — upstream it is ASCII-only
     (issue #275), so CJK text needs the clipboard path.
 
     X11 sessions: X11 clipboard (xclip/xsel) + Ctrl+V.  Pasting is atomic,
@@ -79,22 +81,21 @@ class TextInserter:
         print("  ⚠ No clipboard tool (xclip/xsel), falling back to xdotool type")
         return TextInserter._insert_via_xdotool(text, env)
 
-    # Shift+Insert as raw keycode events (42=LEFTSHIFT, 110=INSERT).
-    # ydotool 1.0.x `key` accepts ONLY raw "<code>:<pressed>" events;
-    # symbolic names (shift+insert) are silently ignored, while Ubuntu's
-    # older 0.1.8 client does the opposite and mangles raw codes into
-    # digit keypresses.  The installed 1.0.4 in /usr/local/bin takes raw.
-    _SHIFT_INSERT = ['42:1', '110:1', '110:0', '42:0']
+    # Raw "<evdev-code>:<pressed>" events for ydotool 1.0.x `key`.
+    # Symbolic names are silently ignored, while Ubuntu's older 0.1.8
+    # client does the opposite and mangles raw codes into digit
+    # keypresses.  The installed 1.0.4 in /usr/local/bin takes raw.
+    _PASTE_KEYS = WAYLAND_PASTE_KEYS
 
     @staticmethod
     def _insert_via_wayland_bridge(text, clip_tool):
-        """Paste text via the XWayland clipboard bridge + Shift+Insert,
+        """Paste text via the XWayland clipboard bridge + Ctrl+Shift+V,
         preserving the previous selection contents.
 
-        Both selections are written: most toolkits paste CLIPBOARD on
-        Shift+Insert, but VTE terminals (GNOME Terminal) and xterm-style
-        emulators paste PRIMARY — writing only CLIPBOARD there pastes
-        whatever PRIMARY previously held.
+        Both CLIPBOARD and PRIMARY are written: VTE terminals paste
+        CLIPBOARD on Ctrl+Shift+V, and middle-click / Shift+Insert paths
+        in xterm-style emulators read PRIMARY; writing only CLIPBOARD
+        would leave stale PRIMARY text there.
         """
         env = get_x11_env()
         previous = TextInserter._clipboard_read(clip_tool, env)
@@ -105,7 +106,7 @@ class TextInserter:
             TextInserter._clipboard_write(clip_tool, text.encode("utf-8"),
                                           env, selection="primary")
             subprocess.run(
-                ["ydotool", "key"] + TextInserter._SHIFT_INSERT,
+                ["ydotool", "key"] + TextInserter._PASTE_KEYS,
                 check=True, timeout=YDOTOOL_TIMEOUT,
             )
             # Give the target application a moment to read the selection
@@ -123,7 +124,7 @@ class TextInserter:
                 TextInserter._clipboard_write(clip_tool, text.encode("utf-8"),
                                               env, selection="primary")
                 subprocess.run(
-                    ["ydotool", "key"] + TextInserter._SHIFT_INSERT,
+                    ["ydotool", "key"] + TextInserter._PASTE_KEYS,
                     check=True, timeout=YDOTOOL_TIMEOUT,
                 )
                 time.sleep(0.5)

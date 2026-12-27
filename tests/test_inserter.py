@@ -19,7 +19,7 @@ def _which(toolset):
 
 
 class TestInsertDispatch:
-    def test_wayland_uses_xclip_bridge_plus_shift_insert(self):
+    def test_wayland_uses_xclip_bridge_plus_ctrl_shift_v(self):
         calls = []
 
         def spy_run(cmd, **kwargs):
@@ -34,11 +34,15 @@ class TestInsertDispatch:
             assert TextInserter.insert("你好世界") is True
         commands = [c[0].split("/")[-1] for c in calls]
         # xclip writes the text (clipboard + primary), then ydotool sends
-        # Shift+Insert (raw keycodes 42/110)
+        # Ctrl+Shift+V (GNOME Terminal does not paste on Shift+Insert).
         copy_idx = commands.index("xclip")
         key_calls = [i for i, c in enumerate(calls)
                      if "ydotool" in c[0] and c[1] == "key"]
-        assert key_calls and "110:1" in calls[key_calls[0]]
+        assert key_calls
+        assert "29:1" in calls[key_calls[0]]
+        assert "42:1" in calls[key_calls[0]]
+        assert "47:1" in calls[key_calls[0]]
+        assert "110:1" not in calls[key_calls[0]]
         assert copy_idx < key_calls[0]
         writes = [c for c in calls
                   if "xclip" in c[0] and "-in" in c]
@@ -46,7 +50,7 @@ class TestInsertDispatch:
         assert selections == {"clipboard", "primary"}
 
     def test_wayland_clipboard_without_ydotool_falls_back_to_x11(self):
-        # The Wayland bridge needs ydotool to send Shift+Insert, so
+        # The Wayland bridge needs ydotool to send the paste shortcut, so
         # xclip alone is not enough.
         calls = []
 

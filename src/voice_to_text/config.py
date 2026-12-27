@@ -46,6 +46,22 @@ TERMINAL_WM_CLASSES = {
 YDOTOOL_TYPE_DELAY_MS = 25
 YDOTOOL_TIMEOUT = 10  # base seconds; scaled up for long texts
 
+# Paste shortcut sent via ydotool on Wayland, as raw keycodes (ydotool 1.0.x
+# `key` accepts "<evdev-code>:<pressed>" events only).
+# Ctrl+Shift+V (29=LEFTCTRL, 42=LEFTSHIFT, 47=V) instead of Shift+Insert:
+# GNOME Terminal 3.52 / VTE 0.76 (e.g. on a remote X11 desktop reached via
+# Remmina/RDP) does NOT paste on Shift+Insert, while Ctrl+Shift+V is the
+# standard terminal paste shortcut and also acts as paste-plain-text in
+# browsers/Electron.  Shift+Insert is silently ignored there, so the
+# previously chosen shortcut made voice insertion a no-op in remote tunnels.
+# Override with e.g. VTT_WAYLAND_PASTE=shift-insert if a Wayland app needs it.
+_WAYLAND_PASTE_KEYS = {
+    'ctrl-shift-v': ['29:1', '42:1', '47:1', '47:0', '42:0', '29:0'],
+    'shift-insert': ['42:1', '110:1', '110:0', '42:0'],
+}
+WAYLAND_PASTE_KEYS = _WAYLAND_PASTE_KEYS[
+    os.environ.get('VTT_WAYLAND_PASTE', 'ctrl-shift-v')]
+
 # Model
 MODEL_SIZE_DEFAULT = 'Qwen3-ASR-1.7B'
 MODEL_CHOICES = ['qwen3-asr-0.6b', 'Qwen3-ASR-1.7B']
